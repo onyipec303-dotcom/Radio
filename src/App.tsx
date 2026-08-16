@@ -60,9 +60,17 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setConfig(data);
+        localStorage.setItem('peculiar_app_config', JSON.stringify(data));
+        return;
       }
     } catch (e) {
-      console.error('Error fetching config:', e);
+      console.warn('Backend API unavailable, using local config:', e);
+    }
+    const saved = localStorage.getItem('peculiar_app_config');
+    if (saved) {
+      try {
+        setConfig(JSON.parse(saved));
+      } catch {}
     }
   };
 
@@ -72,9 +80,17 @@ export default function App() {
       if (res.ok) {
         const data = await res.json();
         setLeads(data);
+        localStorage.setItem('peculiar_leads', JSON.stringify(data));
+        return;
       }
     } catch (e) {
-      console.error('Error fetching leads:', e);
+      console.warn('Backend API unavailable, using local leads cache:', e);
+    }
+    const saved = localStorage.getItem('peculiar_leads');
+    if (saved) {
+      try {
+        setLeads(JSON.parse(saved));
+      } catch {}
     }
   };
 
@@ -93,39 +109,106 @@ export default function App() {
   };
 
   const handleSaveConfig = async (newConfig: AppConfig) => {
-    const res = await fetch('/api/config', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(newConfig),
-    });
-    if (!res.ok) {
-      throw new Error('Failed to save configuration');
+    localStorage.setItem('peculiar_app_config', JSON.stringify(newConfig));
+    setConfig(newConfig);
+    try {
+      await fetch('/api/config', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(newConfig),
+      });
+    } catch (e) {
+      console.warn('Server config update skipped (running static):', e);
     }
-    const data = await res.json();
-    setConfig(data.config);
   };
 
   const handleSubmitLead = async (inputs: OrderFormInputs) => {
-    const res = await fetch('/api/leads', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(inputs),
+    try {
+      const res = await fetch('/api/leads', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(inputs),
+      });
+
+      if (res.ok) {
+        const data = await res.json();
+        if (data.success && data.lead) {
+          setActiveLead(data.lead);
+          setActiveWhatsappUrl(data.whatsappUrl);
+          setLeads((prev) => {
+            const updated = [data.lead, ...prev];
+            localStorage.setItem('peculiar_leads', JSON.stringify(updated));
+            return updated;
+          });
+          return { lead: data.lead, whatsappUrl: data.whatsappUrl };
+        }
+      }
+    } catch (e) {
+      console.warn('Direct server submission unavailable, processing client-side fallback:', e);
+    }
+
+    // Client-side fallback for Netlify static deployments
+    const newLeadId = inputs.orderId || 'ORD-' + Math.floor(100000 + Math.random() * 900000);
+    const newLead: LeadOrder = {
+      id: newLeadId,
+      createdAt: new Date().toISOString(),
+      name: inputs.name,
+      email: inputs.email || '',
+      phone1: inputs.phone1,
+      phone2: inputs.phone2 || '',
+      address: inputs.address,
+      productName: inputs.productName,
+      productQuantity: inputs.productQuantity,
+      amount: inputs.amount,
+      whenToReceive: inputs.whenToReceive,
+      status: 'Pending',
+      syncedToGoogleSheet: false,
+    };
+
+    // If Google Sheet webhook is available, send direct webhook call
+    if (config.googleSheetWebhookUrl) {
+      try {
+        await fetch(config.googleSheetWebhookUrl, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(newLead),
+        });
+        newLead.syncedToGoogleSheet = true;
+      } catch (err) {
+        console.warn('Direct Google Sheet post error:', err);
+      }
+    }
+
+    // Build WhatsApp message URL
+    const cleanPhone = (config.whatsappNumber || '08068515242')
+      .replace(/\D/g, '')
+      .replace(/^0/, '234');
+
+    const msg = `Hello! I just placed an order on your website for the Multi-Function Solar Transistor Radio:
+
+📦 *ORDER DETAILS (#${newLead.id})*
+👤 *Name:* ${newLead.name}
+${newLead.email ? `✉️ *Email:* ${newLead.email}\n` : ''}📞 *Phone 1:* ${newLead.phone1}
+${newLead.phone2 ? `📞 *Phone 2:* ${newLead.phone2}\n` : ''}📍 *Address:* ${newLead.address}
+📻 *Product:* ${newLead.productName}
+🔢 *Quantity:* ${newLead.productQuantity}
+💰 *Amount:* ${newLead.amount}
+📅 *When to receive:* ${newLead.whenToReceive}
+
+Please confirm my order and dispatch details. Thank you!`;
+
+    const whatsappUrl = `https://wa.me/${cleanPhone}?text=${encodeURIComponent(msg)}`;
+
+    setActiveLead(newLead);
+    setActiveWhatsappUrl(whatsappUrl);
+    setLeads((prev) => {
+      const updated = [newLead, ...prev];
+      localStorage.setItem('peculiar_leads', JSON.stringify(updated));
+      return updated;
     });
 
-    if (!res.ok) {
-      const errData = await res.json();
-      throw new Error(errData.error || 'Failed to process order submission');
-    }
-
-    const data = await res.json();
-    if (data.success && data.lead) {
-      setActiveLead(data.lead);
-      setActiveWhatsappUrl(data.whatsappUrl);
-      setLeads((prev) => [data.lead, ...prev]);
-      return { lead: data.lead, whatsappUrl: data.whatsappUrl };
-    } else {
-      throw new Error('Order submission returned unexpected response');
-    }
+    return { lead: newLead, whatsappUrl };
   };
 
   const handleResyncLead = async (id: string) => {
@@ -137,39 +220,44 @@ export default function App() {
       });
       if (res.ok) {
         await fetchLeads();
+        return;
       }
     } catch (e) {
-      console.error('Error re-syncing lead:', e);
+      console.warn('Backend resync skipped:', e);
     }
   };
 
   const handleUpdateStatus = async (id: string, status: LeadOrder['status']) => {
+    setLeads((prev) => {
+      const updated = prev.map((l) => (l.id === id ? { ...l, status } : l));
+      localStorage.setItem('peculiar_leads', JSON.stringify(updated));
+      return updated;
+    });
+
     try {
-      const res = await fetch(`/api/leads/${id}`, {
+      await fetch(`/api/leads/${id}`, {
         method: 'PATCH',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ status }),
       });
-      if (res.ok) {
-        setLeads((prev) =>
-          prev.map((l) => (l.id === id ? { ...l, status } : l))
-        );
-      }
     } catch (e) {
-      console.error('Error updating status:', e);
+      console.warn('Backend update skipped:', e);
     }
   };
 
   const handleDeleteLead = async (id: string) => {
+    setLeads((prev) => {
+      const updated = prev.filter((l) => l.id !== id);
+      localStorage.setItem('peculiar_leads', JSON.stringify(updated));
+      return updated;
+    });
+
     try {
-      const res = await fetch(`/api/leads/${id}`, {
+      await fetch(`/api/leads/${id}`, {
         method: 'DELETE',
       });
-      if (res.ok) {
-        setLeads((prev) => prev.filter((l) => l.id !== id));
-      }
     } catch (e) {
-      console.error('Error deleting lead:', e);
+      console.warn('Backend delete skipped:', e);
     }
   };
 
