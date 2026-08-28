@@ -1,7 +1,7 @@
 import React, { useState, forwardRef } from 'react';
 import { Truck, ShieldCheck, Gift, CheckCircle2, Phone, MapPin, User, Mail, Calendar, Radio as RadioIcon, ArrowRight, Loader2, MessageSquare } from 'lucide-react';
 import { OrderFormInputs, LeadOrder } from '../types';
-import peculiarLogo from '../assets/images/peculiar_stores_logo_1786800143849.jpg';
+import peculiarLogo from '../assets/images/peculiar_stores_logo.png';
 
 interface OrderFormProps {
   selectedQuantity: '1 Unit' | '2 Units';

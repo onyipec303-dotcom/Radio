@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { X, RefreshCw, Download, Search, CheckCircle, AlertTriangle, Phone, MapPin, Clock, Trash2, Calendar, Mail } from 'lucide-react';
 import { LeadOrder } from '../types';
-import peculiarLogo from '../assets/images/peculiar_stores_logo_1786800143849.jpg';
+import peculiarLogo from '../assets/images/peculiar_stores_logo.png';
 
 interface AdminLeadsModalProps {
   isOpen: boolean;

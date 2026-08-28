@@ -1,7 +1,7 @@
 import React, { useEffect } from 'react';
 import { CheckCircle2, MessageSquare, ArrowRight, ShieldCheck, Copy, Check } from 'lucide-react';
 import { LeadOrder } from '../types';
-import peculiarLogo from '../assets/images/peculiar_stores_logo_1786800143849.jpg';
+import peculiarLogo from '../assets/images/peculiar_stores_logo.png';
 
 interface OrderSuccessModalProps {
   lead: LeadOrder | null;

@@ -1,7 +1,7 @@
 import React from 'react';
 import { Sun, Radio, Music, Zap, ShieldCheck, Truck, Gift, CheckCircle, ArrowRight, Flame } from 'lucide-react';
 import brightProductImage from '../assets/images/golon_rx366s_radio_1786523616638.jpg';
-import peculiarLogo from '../assets/images/peculiar_stores_logo_1786800143849.jpg';
+import peculiarLogo from '../assets/images/peculiar_stores_logo.png';
 
 interface HeroSectionProps {
   onScrollToForm: () => void;

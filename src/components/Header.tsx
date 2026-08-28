@@ -1,6 +1,6 @@
 import React from 'react';
 import { Radio, Sheet, Database, Phone, ShieldCheck, Zap } from 'lucide-react';
-import peculiarLogo from '../assets/images/peculiar_stores_logo_1786800143849.jpg';
+import peculiarLogo from '../assets/images/peculiar_stores_logo.png';
 
 interface HeaderProps {
   onScrollToForm: () => void;
